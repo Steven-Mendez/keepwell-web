@@ -51,26 +51,48 @@ export async function disconnectAll(): Promise<void> {
   await api("/mcp/disconnect-all", { method: "POST", body: "{}" })
 }
 
-/** What each scope lets a client do, as the person reads it on the consent screen. */
-export const SCOPES: Record<string, { title: string; description: string; level: "read" | "write" | "manage" | "session" }> = {
-  read: {
-    title: "See your finances",
-    description: "Accounts, balances, movements, budgets and upcoming payments",
-    level: "read",
-  },
-  write: {
-    title: "Propose movements",
-    description: "Movements and recurring payments it records wait for you to confirm them",
-    level: "write",
-  },
-  manage: {
-    title: "Full control",
-    description: "Create, edit and delete accounts, movements, categories, budgets, goals, loans and debts, and change currencies, as you can in the app",
-    level: "manage",
-  },
-  offline_access: {
-    title: "Stay connected",
-    description: "Until you disconnect it",
-    level: "session",
-  },
+export type Permission = { kind: "see" | "propose" | "edit" | "delete" | "other"; title: string; description?: string }
+
+/**
+ * What the requested scopes amount to, as the person reads it: what the client will see and what it
+ * will do. `manage` replaces `write` (its changes apply directly instead of waiting to be confirmed),
+ * so the two never show together. A scope this build doesn't know is listed by its name, not hidden.
+ */
+export function permissionsFor(scopes: readonly string[]): { see: Permission[]; act: Permission[] } {
+  const see: Permission[] = []
+  const act: Permission[] = []
+  if (scopes.includes("read")) see.push({ kind: "see", title: "Your finances", description: "Accounts, balances, movements, budgets and upcoming payments" })
+  if (scopes.includes("manage")) {
+    act.push(
+      { kind: "edit", title: "Create and edit your data", description: "Accounts, movements, categories, budgets, goals, loans and debts, without waiting for you to confirm" },
+      { kind: "delete", title: "Delete data", description: "It asks you in the chat before each delete, and deletes can be undone for 30 days." }
+    )
+  } else if (scopes.includes("write")) {
+    act.push({ kind: "propose", title: "Propose movements", description: "Movements and recurring payments it records wait for you to confirm them" })
+  }
+  const known = ["read", "write", "manage", "offline_access"]
+  for (const scope of scopes) if (!known.includes(scope)) act.push({ kind: "other", title: scope })
+  return { see, act }
+}
+
+function parseURL(text: string | null | undefined): URL | undefined {
+  return text && URL.canParse(text) ? new URL(text) : undefined
+}
+
+/** Where "Allow" really sends the browser; `local` when that is an app on this device. */
+export function returnTarget(redirectUri: string | null | undefined): { host: string; local: boolean } | undefined {
+  const url = parseURL(redirectUri)
+  if (!url) return undefined
+  return { host: url.host, local: ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) }
+}
+
+/**
+ * Whether the client is really Claude: its id is a document served by claude.ai, or the answer goes
+ * back there. Its name, site and logo prove nothing: any client can register with those.
+ */
+export function isClaude(clientId: string, redirectUri: string | null | undefined): boolean {
+  return [clientId, redirectUri].some((text) => {
+    const url = parseURL(text)
+    return url?.protocol === "https:" && url.host === "claude.ai"
+  })
 }
