@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto"
 
-import { Dexie } from "dexie"
+import { Dexie, liveQuery } from "dexie"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { db, SETTINGS_ID, type AccountRow, type SettingsRow } from "@/lib/db"
@@ -352,5 +352,21 @@ describe("signing in on the welcome", () => {
     expect(await restoreFromAccount({ ...me, capabilities: [] }, new FakeServer())).toBe(false)
     const offline: SyncTransport = { push: () => Promise.reject(new TypeError("offline")), pull: () => Promise.reject(new TypeError("offline")), snapshot: () => Promise.reject(new TypeError("offline")) }
     expect(await restoreFromAccount(me, offline)).toBe(false)
+  })
+})
+
+describe("catching up", () => {
+  it("shows a page of pulled changes at once, not row by row", async () => {
+    const server = new FakeServer()
+    cloudLedger(server, "Bank")
+    await syncOnce(server, { userId: USER })
+    for (let index = 0; index < 20; index++) server.write("account", account(`new-${index}`, `New ${index}`, 3))
+    const seen: number[] = []
+    const subscription = liveQuery(() => db.accounts.count()).subscribe((count) => seen.push(count))
+    await expect.poll(() => seen).toEqual([1])
+    await syncOnce(server, { userId: USER })
+    await expect.poll(() => seen.at(-1)).toBe(21)
+    subscription.unsubscribe()
+    expect(seen).toEqual([1, 21])
   })
 })
