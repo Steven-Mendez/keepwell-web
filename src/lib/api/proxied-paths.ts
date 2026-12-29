@@ -2,6 +2,8 @@
  * The Keepwell API's paths, when the web app forwards them (no custom domain: the API has no host of
  * its own, so the browser sees one origin and the session cookie is first-party). Used by the
  * rewrites in next.config.ts and by the service worker, which must never cache them.
+ *
+ * An exact path goes before its `/:path*`: Vercel forwards an empty wildcard as a trailing slash.
  */
 export const API_PATHS = [
   "/api/auth/:path*",
@@ -16,10 +18,10 @@ export const API_PATHS = [
   "/shared/:path*",
   "/health",
   "/openapi.json",
-  "/.well-known/oauth-protected-resource/:path*",
   "/.well-known/oauth-protected-resource",
-  "/.well-known/oauth-authorization-server/:path*",
+  "/.well-known/oauth-protected-resource/:path*",
   "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-authorization-server/:path*",
   "/.well-known/openid-configuration",
 ] as const
 

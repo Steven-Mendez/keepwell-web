@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { isApiPath, isNetworkOnly } from "@/lib/api/proxied-paths"
+import { API_PATHS, isApiPath, isNetworkOnly } from "@/lib/api/proxied-paths"
 
 describe("proxied API paths", () => {
   it("covers the API and nothing of the app", () => {
@@ -9,6 +9,13 @@ describe("proxied API paths", () => {
     }
     for (const path of ["/", "/settings", "/connect", "/connect/consent", "/.well-known/apple-app-site-association", "/media", "/summary"]) {
       expect(isApiPath(path)).toBe(false)
+    }
+  })
+
+  it("lists an exact path before its wildcard, or Vercel forwards it with a trailing slash the API answers 404", () => {
+    const paths: readonly string[] = API_PATHS
+    for (const path of paths.filter((path) => paths.includes(`${path}/:path*`))) {
+      expect(paths.indexOf(path), path).toBeLessThan(paths.indexOf(`${path}/:path*`))
     }
   })
 
