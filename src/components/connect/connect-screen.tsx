@@ -3,24 +3,26 @@
 import {
   BotIcon,
   EyeIcon,
-  Link2Icon,
   PencilLineIcon,
   ShieldCheckIcon,
-  ShieldAlertIcon,
-  SlidersHorizontalIcon,
+  Trash2Icon,
   type LucideIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { KWButton } from "@/components/kw/design"
+import { BrandMark } from "@/components/kw/brand-mark"
 import { KWAppIconTile } from "@/components/kw/kw-icon"
 import { useAccount } from "@/hooks/use-account"
 import { signInWithApple } from "@/lib/api/account"
 import { ApiError } from "@/lib/api/client"
 import {
   answerConsent,
+  isClaude,
+  permissionsFor,
   publicClient,
-  SCOPES,
+  returnTarget,
+  type Permission,
   type PublicClient,
 } from "@/lib/api/connect"
 import { passkeysSupported, signInWithPasskey } from "@/lib/api/passkeys"
@@ -28,38 +30,79 @@ import { useT, type Translator } from "@/lib/i18n"
 import { cn } from "cn"
 
 // The two screens an assistant's connection goes through: sign in (/connect), then allow
-// (/connect/consent). Shaped after the consent screens people already know (GitHub, Google): the two
-// apps joined at the top, who is signed in, each permission with what it allows, and where "Allow"
-// leads.
+// (/connect/consent). Shaped after the consent screens people already know (Google, Slack, GitHub):
+// who asks and with which account on one side; what it will see and do, the answer and where it leads
+// on the other.
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <div className="flex w-full max-w-md flex-col gap-6">{children}</div>
+    <main className="flex min-h-svh items-center justify-center bg-background md:px-6 md:py-10">
+      <div className="grid min-h-svh w-full content-between gap-8 px-5 pt-10 md:min-h-0 md:max-w-4xl md:grid-cols-2 md:gap-12 md:rounded-2xl md:bg-card md:p-10">
+        {children}
+      </div>
     </main>
   )
 }
 
-/** Keepwell and the assistant, joined by a shield: who is asking whom. */
-function Pairing({ client }: { client?: PublicClient | undefined }) {
+/** The left side: the two apps, the question and whatever explains who is asking. */
+function Intro({
+  title,
+  client,
+  claude,
+  children,
+}: {
+  title: string
+  client?: PublicClient | undefined
+  claude?: boolean
+  children?: React.ReactNode
+}) {
   return (
-    <div className="flex items-center justify-center gap-3" aria-hidden>
-      <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl border bg-card">
-        {client?.logo_uri ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a client's own logo, any origin
-          <img src={client.logo_uri} alt="" className="size-14 object-cover" />
-        ) : (
-          <BotIcon className="size-6 text-text-secondary" strokeWidth={1.75} />
-        )}
-      </span>
-      <span className="flex items-center gap-1.5 text-text-faint">
-        <span className="h-px w-6 border-t border-dashed border-current" />
-        <span className="flex size-8 items-center justify-center rounded-full border bg-card text-positive">
-          <ShieldCheckIcon className="size-4" strokeWidth={2} />
+    <header className="flex min-w-0 flex-col items-start gap-6">
+      <Pairing client={client} claude={claude} />
+      <h1 className="type-title leading-tight text-balance wrap-anywhere">{title}</h1>
+      {children}
+    </header>
+  )
+}
+
+/** The assistant and Keepwell, joined by a shield: who is asking whom. */
+function Pairing({
+  client,
+  claude = false,
+}: {
+  client?: PublicClient | undefined
+  claude?: boolean | undefined
+}) {
+  return (
+    <div className="flex items-center gap-3" aria-hidden>
+      {claude ? (
+        <BrandMark
+          brand={{ name: "Claude", domain: "claude.ai" }}
+          color="var(--text-secondary)"
+          className="size-14 rounded-2xl"
+        />
+      ) : (
+        <span className="flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-secondary type-title-sm text-text-secondary">
+          {client?.logo_uri ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a client's own logo, any origin
+            <img src={client.logo_uri} alt="" className="size-14 object-cover" />
+          ) : client?.client_name ? (
+            client.client_name.trim().charAt(0).toUpperCase()
+          ) : (
+            <BotIcon className="size-6" strokeWidth={1.75} />
+          )}
         </span>
-        <span className="h-px w-6 border-t border-dashed border-current" />
+      )}
+      <span className="flex items-center gap-1.5 text-text-faint">
+        <span className="h-px w-4 border-t border-dashed border-current" />
+        {/* Green only for a client we can vouch for. */}
+        <ShieldCheckIcon
+          className={cn("size-5", claude && "text-positive")}
+          strokeWidth={2}
+        />
+        <span className="h-px w-4 border-t border-dashed border-current" />
       </span>
-      <KWAppIconTile size={56} className="rounded-2xl" />
+      <KWAppIconTile size={56} />
     </div>
   )
 }
@@ -84,17 +127,15 @@ export function ConnectSignIn() {
   }, [])
   return (
     <Frame>
-      <Pairing />
-      <header className="flex flex-col gap-2 text-center">
-        <h1 className="type-title">{t.in("web", "Connect Keepwell")}</h1>
+      <Intro title={t.in("web", "Connect Keepwell")}>
         <p className="type-body text-text-secondary">
           {t.in(
             "web",
-            "Sign in to let an assistant see your Keepwell data. You'll choose what it can do next."
+            "Sign in first. Next you'll see what the assistant is asking for, and you decide."
           )}
         </p>
-      </header>
-      <div className="flex flex-col gap-3 rounded-2xl bg-card p-5">
+      </Intro>
+      <div className="flex flex-col justify-center gap-3 pb-8 md:pb-0">
         <KWButton
           fill
           size="large"
@@ -133,79 +174,72 @@ export function ConnectSignIn() {
             {error}
           </p>
         ) : null}
+        <p className="text-center type-caption text-text-secondary">
+          {t.in("web", "Keepwell never shares your password with the assistant.")}
+        </p>
       </div>
-      <p className="text-center type-caption text-text-faint">
-        {t.in("web", "Keepwell never shares your password with the assistant.")}
-      </p>
     </Frame>
   )
 }
 
-const SCOPE_ICON: Record<string, LucideIcon> = {
-  read: EyeIcon,
-  write: PencilLineIcon,
-  manage: SlidersHorizontalIcon,
-  offline_access: Link2Icon,
+const PERMISSION_ICON: Record<Permission["kind"], LucideIcon> = {
+  see: EyeIcon,
+  propose: PencilLineIcon,
+  edit: PencilLineIcon,
+  delete: Trash2Icon,
+  other: ShieldCheckIcon,
 }
 
-function levelLabel(t: Translator, level: (typeof SCOPES)[string]["level"]) {
-  return level === "read"
-    ? t.in("web", "Read")
-    : level === "write"
-      ? t.in("web", "Write")
-      : level === "manage"
-        ? t.in("web", "Write and delete")
-        : t.in("web", "Session")
-}
-
-/** One permission: what it allows in a line, and a tag with how far it goes. */
-function ScopeRow({ t, scope }: { t: Translator; scope: string }) {
-  const detail = SCOPES[scope]
-  const Icon = SCOPE_ICON[scope] ?? ShieldCheckIcon
-  const manage = detail?.level === "manage"
+/** "It will be able to see" / "…to do": a heading and its permissions; nothing when there are none. */
+function PermissionGroup({
+  t,
+  title,
+  permissions,
+}: {
+  t: Translator
+  title: string
+  permissions: readonly Permission[]
+}) {
+  if (permissions.length === 0) return null
   return (
-    <li className="flex gap-3 py-3.5 first:pt-0 last:pb-0">
-      <span
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-full",
-          manage
-            ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
-            : "bg-secondary text-text-secondary"
-        )}
-      >
-        <Icon className="size-4" strokeWidth={2} aria-hidden />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-center justify-between gap-3">
-          <span className="type-label text-foreground">
-            {detail ? t.in("web", detail.title) : scope}
-          </span>
-          {detail ? (
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 type-micro font-semibold",
-                manage
-                  ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
-                  : "bg-secondary text-text-secondary"
-              )}
-            >
-              {levelLabel(t, detail.level)}
-            </span>
-          ) : null}
-        </div>
-        {detail ? (
-          <span className="type-caption text-text-secondary">
-            {t.in("web", detail.description)}
-          </span>
-        ) : null}
-      </div>
-    </li>
+    <section className="flex flex-col gap-4">
+      <h2 className="type-label text-text-secondary">{title}</h2>
+      <ul className="flex flex-col gap-4">
+        {permissions.map(({ kind, title, description }) => {
+          const Icon = PERMISSION_ICON[kind]
+          return (
+            <li key={title} className="flex gap-3">
+              <span
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-full",
+                  kind === "delete"
+                    ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                    : "bg-secondary text-text-secondary"
+                )}
+              >
+                <Icon className="size-4.5" strokeWidth={2} aria-hidden />
+              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="type-heading wrap-anywhere">
+                  {kind === "other" ? title : t.in("web", title)}
+                </span>
+                {description ? (
+                  <span className="type-body text-text-secondary">
+                    {t.in("web", description)}
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
 /**
- * /connect/consent: names the client, where it comes from and every scope it asks for, and asks
- * explicitly. Nothing is remembered across different clients.
+ * /connect/consent: names the client, everything it will see and do and where the answer goes, and
+ * asks explicitly. Nothing is remembered across different clients.
  */
 export function ConnectConsent() {
   const t = useT()
@@ -248,101 +282,94 @@ export function ConnectConsent() {
   if (failed || !clientId) {
     return (
       <Frame>
-        <Pairing />
-        <header className="flex flex-col gap-2 text-center">
-          <h1 className="type-title">
-            {t.in("web", "This connection can't continue")}
-          </h1>
+        <Intro title={t.in("web", "This connection can't continue")}>
           <p className="type-body text-text-secondary">
             {t.in("web", "Start again from the app that asked to connect.")}
           </p>
-        </header>
+        </Intro>
       </Frame>
     )
   }
 
+  const redirect = params.get("redirect_uri")
   const name = client?.client_name ?? clientId
-  const host = client?.client_uri ? new URL(client.client_uri).host : undefined
+  const target = returnTarget(redirect)
   const email = state.status === "signed-in" ? state.me.user.email : undefined
-  // Permissions first, the session last: it isn't something the assistant does with the data.
-  const ordered = [...scopes].sort(
-    (a, b) => Number(a === "offline_access") - Number(b === "offline_access")
-  )
+  const { see, act } = permissionsFor(scopes)
 
   return (
     <Frame>
-      <Pairing client={client} />
-      <header className="flex flex-col items-center gap-2 text-center">
-        <h1 className="type-title">
-          {t.in("web", "%@ wants to use your Keepwell", name)}
-        </h1>
-        <p className="type-caption text-text-secondary">
-          {host ? (
-            <span className="font-medium text-foreground">{host}</span>
-          ) : null}
-          {host && email ? " · " : null}
-          {email ? t.in("web", "Signed in as %@", email) : null}
-        </p>
-      </header>
-
-      <section
-        className="flex flex-col gap-4 rounded-2xl bg-card p-5"
-        aria-label={t.in("web", "What it will be able to do")}
+      <Intro
+        title={t.in("web", "%@ wants to use your Keepwell", name)}
+        client={client}
+        claude={isClaude(clientId, redirect)}
       >
-        <p className="type-caption font-semibold text-text-secondary">
-          {t.in("web", "%@ will be able to", name)}
-        </p>
-        <ul className="flex flex-col divide-y">
-          {ordered.map((scope) => (
-            <ScopeRow key={scope} t={t} scope={scope} />
-          ))}
-        </ul>
-        {scopes.includes("manage") ? (
-          <div
-            role="note"
-            className="flex gap-2.5 rounded-xl bg-amber-500/8 px-3.5 py-3"
-          >
-            <ShieldAlertIcon
-              className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-              strokeWidth={2}
+        {email ? (
+          <p className="flex max-w-full min-w-0 items-center gap-3">
+            <span
               aria-hidden
-            />
-            <p className="type-caption text-text-secondary">
-              {t.in(
-                "web",
-                "It can change and delete your data. It asks you in the chat before each delete, and deletes can be undone for 30 days."
-              )}
-            </p>
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary type-label text-text-secondary"
+            >
+              {email.charAt(0).toUpperCase()}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="type-caption text-text-secondary">
+                {t.in("web", "Your Keepwell account")}
+              </span>
+              <span className="type-label wrap-anywhere">{email}</span>
+            </span>
+          </p>
+        ) : null}
+        <p className="type-body text-text-secondary">
+          {scopes.includes("offline_access")
+            ? t.in("web", "It stays connected until you disconnect it in Settings.")
+            : t.in("web", "You can disconnect it any time in Settings.")}
+        </p>
+      </Intro>
+
+      <div className="flex min-w-0 flex-col gap-6">
+        <PermissionGroup
+          t={t}
+          title={t.in("web", "It will be able to see")}
+          permissions={see}
+        />
+        <PermissionGroup
+          t={t}
+          title={t.in("web", "It will be able to do")}
+          permissions={act}
+        />
+
+        <div className="sticky bottom-0 -mx-5 mt-auto flex flex-col gap-3 border-t bg-background px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-transparent md:px-0 md:pt-6 md:pb-0">
+          <div className="grid grid-cols-2 gap-3">
+            <KWButton
+              fill
+              size="large"
+              variant="secondary"
+              disabled={busy !== undefined}
+              onClick={() => void answer(false)}
+            >
+              {t.in("web", "Deny")}
+            </KWButton>
+            <KWButton
+              fill
+              size="large"
+              disabled={busy !== undefined || !client}
+              onClick={() => void answer(true)}
+            >
+              {busy === "allow"
+                ? t.in("web", "Connecting…")
+                : t.in("web", "Allow")}
+            </KWButton>
           </div>
-        ) : null}
-      </section>
-
-      <div className="flex flex-col gap-3">
-        <KWButton
-          fill
-          size="large"
-          disabled={busy !== undefined || !client}
-          onClick={() => void answer(true)}
-        >
-          {busy === "allow" ? t.in("web", "Connecting…") : t.in("web", "Allow")}
-        </KWButton>
-        <KWButton
-          fill
-          size="large"
-          variant="secondary"
-          disabled={busy !== undefined}
-          onClick={() => void answer(false)}
-        >
-          {t.in("web", "Deny")}
-        </KWButton>
+          {target ? (
+            <p className="text-center type-caption wrap-anywhere text-text-secondary">
+              {target.local
+                ? t.in("web", "You'll go back to an app on this device (%@).", target.host)
+                : t.in("web", "You'll go back to %@.", target.host)}
+            </p>
+          ) : null}
+        </div>
       </div>
-
-      <ul className="flex flex-col gap-1.5 text-center type-caption text-text-faint">
-        <li>{t.in("web", "You can disconnect it any time in Settings.")}</li>
-        {host ? (
-          <li>{t.in("web", "Allowing takes you back to %@.", host)}</li>
-        ) : null}
-      </ul>
     </Frame>
   )
 }

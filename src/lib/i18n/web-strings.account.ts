@@ -20,10 +20,6 @@ export const WEB_STRINGS_ACCOUNT: WebStrings = {
     es: "%@ cambios no se pudieron sincronizar y se quedan solo en este navegador.",
   },
   "Connect Keepwell": { es: "Conectar Keepwell" },
-  "Sign in to let an assistant see your Keepwell data. You'll choose what it can do next.":
-    {
-      es: "Inicia sesión para que un asistente vea tus datos de Keepwell. Luego eliges qué puede hacer.",
-    },
   "This connection can't continue": { es: "Esta conexión no puede continuar" },
   "Start again from the app that asked to connect.": {
     es: "Empieza de nuevo desde la app que pidió conectarse.",
@@ -49,27 +45,29 @@ export const WEB_STRINGS_ACCOUNT: WebStrings = {
     },
   "Full control": { es: "Control total" },
   "Keepwell never shares your password with the assistant.": { es: "Keepwell nunca comparte tu contraseña con el asistente." },
-  Read: { es: "Lectura" },
-  Write: { es: "Escritura" },
-  Session: { es: "Sesión" },
-  "Write and delete": { es: "Escritura y borrado" },
-  "%@ wants to use your Keepwell": { es: "%@ quiere usar tu Keepwell" },
-  "What it will be able to do": { es: "Lo que podrá hacer" },
-  "%@ will be able to": { es: "%@ podrá" },
-  "It can change and delete your data. It asks you in the chat before each delete, and deletes can be undone for 30 days.": {
-    es: "Puede cambiar y borrar tus datos. Te pregunta en el chat antes de cada borrado, y los borrados se pueden deshacer durante 30 días.",
+  "Sign in first. Next you'll see what the assistant is asking for, and you decide.": {
+    es: "Primero inicia sesión. Luego verás qué pide el asistente y tú decides.",
   },
+  "Your Keepwell account": { es: "Tu cuenta de Keepwell" },
+  "It stays connected until you disconnect it in Settings.": { es: "Seguirá conectado hasta que lo desconectes en Ajustes." },
+  "It will be able to see": { es: "Podrá ver" },
+  "It will be able to do": { es: "Podrá hacer" },
+  "Your finances": { es: "Tus finanzas" },
+  "Create and edit your data": { es: "Crear y editar tus datos" },
+  "Accounts, movements, categories, budgets, goals, loans and debts, without waiting for you to confirm": {
+    es: "Cuentas, movimientos, categorías, presupuestos, metas, préstamos y deudas, sin esperar a que lo confirmes",
+  },
+  "Delete data": { es: "Borrar datos" },
+  "It asks you in the chat before each delete, and deletes can be undone for 30 days.": {
+    es: "Te pregunta en el chat antes de cada borrado, y los borrados se pueden deshacer durante 30 días.",
+  },
+  "You'll go back to an app on this device (%@).": { es: "Volverás a una app en este dispositivo (%@)." },
+  "You'll go back to %@.": { es: "Volverás a %@." },
+  "%@ wants to use your Keepwell": { es: "%@ quiere usar tu Keepwell" },
   "Connecting…": { es: "Conectando…" },
-  "Allowing takes you back to %@.": { es: "Al permitir volverás a %@." },
-  "See your finances": { es: "Ver tus finanzas" },
   "Accounts, balances, movements, budgets and upcoming payments": { es: "Cuentas, saldos, movimientos, presupuestos y próximos pagos" },
   "Propose movements": { es: "Proponer movimientos" },
   "Movements and recurring payments it records wait for you to confirm them": { es: "Los movimientos y pagos recurrentes que anote esperan a que los confirmes" },
-  "Create, edit and delete accounts, movements, categories, budgets, goals, loans and debts, and change currencies, as you can in the app": {
-    es: "Crear, editar y borrar cuentas, movimientos, categorías, presupuestos, metas, préstamos y deudas, y cambiar monedas, como en la app",
-  },
-  "Stay connected": { es: "Seguir conectado" },
-  "Until you disconnect it": { es: "Hasta que lo desconectes" },
   "Do what you can do in the app: create, edit and delete accounts, movements, categories, budgets, goals, loans and debts, and change currencies. Deletes can be undone for 30 days": {
     es: "Hacer lo mismo que tú en la app: crear, editar y borrar cuentas, movimientos, categorías, presupuestos, metas, préstamos y deudas, y cambiar monedas. Los borrados se pueden deshacer durante 30 días",
   },
