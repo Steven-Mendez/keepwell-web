@@ -77,6 +77,14 @@ async function hasPending(entity: SyncEntity, entityId: string): Promise<boolean
   return (await db.sync_outbox.where("entity_id").equals(entityId).filter((event) => event.entity === entity).count()) > 0
 }
 
+/**
+ * Server rows go in together: live queries re-read the whole ledger after every commit, so a commit
+ * per row made the amounts on screen roll once per row while catching up.
+ */
+function applyTogether(work: () => Promise<void>): Promise<void> {
+  return db.transaction("rw", [...syncedTables(true), db.sync_outbox, db.meta], work)
+}
+
 /** Adopts the server's answer for a row unless a newer local change for it is still waiting. */
 async function adopt(entity: SyncEntity, entityId: string, change: (row: Record<string, unknown>) => Record<string, unknown> | undefined) {
   if (await hasPending(entity, entityId)) return
@@ -369,17 +377,19 @@ async function syncRound(transport: SyncTransport, options: { userId?: string })
     })
     const byId = new Map(events.map((event) => [event.id, event]))
     const rejected: RejectedEvent[] = []
-    for (const result of results) {
-      const event = byId.get(result.event_id)
-      if (!event) continue
-      // Every answered event leaves the outbox, rejected ones included: retrying them forever would
-      // block everything behind. They stay listed in settings with the reason.
-      await db.sync_outbox.delete(event.id)
-      await settle(event.entity, event.entity_id, result)
-      if (result.status === "rejected") rejected.push({ event_id: event.id, entity: event.entity, entity_id: event.entity_id, reason: result.reason ?? "rejected", at: new Date().toISOString() })
-      pushed++
-    }
-    if (rejected.length > 0) await setMeta(REJECTED, JSON.stringify([...rejected, ...(await rejectedEvents())].slice(0, MAX_REJECTED_KEPT)))
+    await applyTogether(async () => {
+      for (const result of results) {
+        const event = byId.get(result.event_id)
+        if (!event) continue
+        // Every answered event leaves the outbox, rejected ones included: retrying them forever would
+        // block everything behind. They stay listed in settings with the reason.
+        await db.sync_outbox.delete(event.id)
+        await settle(event.entity, event.entity_id, result)
+        if (result.status === "rejected") rejected.push({ event_id: event.id, entity: event.entity, entity_id: event.entity_id, reason: result.reason ?? "rejected", at: new Date().toISOString() })
+        pushed++
+      }
+      if (rejected.length > 0) await setMeta(REJECTED, JSON.stringify([...rejected, ...(await rejectedEvents())].slice(0, MAX_REJECTED_KEPT)))
+    })
     if (partial || results.length < events.length) break
   }
 
@@ -394,10 +404,10 @@ async function syncRound(transport: SyncTransport, options: { userId?: string })
       for (;;) {
         const page = await transport.snapshot(entity, after)
         serverSeq = Math.min(serverSeq, page.server_seq)
-        for (const row of page.rows) {
-          await adopt(entity, row.id, () => row)
-          pulled++
-        }
+        await applyTogether(async () => {
+          for (const row of page.rows) await adopt(entity, row.id, () => row)
+        })
+        pulled += page.rows.length
         if (!page.next_after) break
         after = page.next_after
       }
@@ -411,13 +421,13 @@ async function syncRound(transport: SyncTransport, options: { userId?: string })
   let cursor = Number(cursorText)
   for (;;) {
     const page = await transport.pull(clientId, cursor)
-    for (const change of page.changes) {
-      await adopt(change.entity, change.entity_id, () => change.row)
-      pulled++
-    }
+    await applyTogether(async () => {
+      for (const change of page.changes) await adopt(change.entity, change.entity_id, () => change.row)
+      // Saved with the page it reflects: a crash midway pulls the page again.
+      await setMeta(CURSOR, String(page.next_cursor))
+    })
+    pulled += page.changes.length
     cursor = page.next_cursor
-    // Saved only after the page is applied: a crash midway pulls the page again.
-    await setMeta(CURSOR, String(cursor))
     if (!page.has_more) break
   }
   await repairDeletedCategories()
